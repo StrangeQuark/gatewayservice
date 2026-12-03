@@ -64,7 +64,7 @@ services:
       start_period: 10s
     depends_on:
       gateway-redis:
-        condition: service_started
+        condition: service_healthy
   gateway-redis:
     image: redis:7.4-alpine@sha256:ff02b58f971e7d7d156a1267e283fcbbeee91773b6aa36c49dac28ecfe28eadf
     command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD}
