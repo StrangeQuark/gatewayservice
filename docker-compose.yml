@@ -5,7 +5,10 @@ services:
       - shared-network
       - gateway-redis-network
     ports:
-      - "8080:8080"
+      - "${SERVER_PORT}:${SERVER_PORT}"
+      - "${HTTP_REDIRECT_PORT}:${HTTP_REDIRECT_PORT}"
+    volumes:
+      - "${SSL_HOST_DIRECTORY}:/certs:ro"
     container_name: gateway-service
     read_only: true
     cap_drop:
@@ -22,6 +25,7 @@ services:
     environment:
       - SPRING_APPLICATION_NAME=${SPRING_APPLICATION_NAME}
       - SERVER_PORT=${SERVER_PORT}
+      - HTTP_REDIRECT_PORT=${HTTP_REDIRECT_PORT}
       - JENKINS_SERVICE_URL=${JENKINS_SERVICE_URL}
       - JENKINSSERVICE_INTEGRATION=${JENKINSSERVICE_INTEGRATION}
       - AUTH_SERVICE_URL=${AUTH_SERVICE_URL}
@@ -47,17 +51,25 @@ services:
       - REDIS_TIMEOUT=${REDIS_TIMEOUT}
       - AUTH_GATEWAY_RATE_LIMIT_REPLENISH_RATE=${AUTH_GATEWAY_RATE_LIMIT_REPLENISH_RATE}
       - AUTH_GATEWAY_RATE_LIMIT_BURST_CAPACITY=${AUTH_GATEWAY_RATE_LIMIT_BURST_CAPACITY}
-#      - SERVER_SSL_ENABLED=${SERVER_SSL_ENABLED} # Uncomment for prod deployments
-#      - SERVER_SSL_KEY_STORE=${SERVER_SSL_KEY_STORE} # Uncomment for prod deployments
-#      - SERVER_SSL_KEY_STORE_PASSWORD=${SERVER_SSL_KEY_STORE_PASSWORD} # Uncomment for prod deployments
-#      - SERVER_SSL_KEY_STORE_TYPE=${SERVER_SSL_KEY_STORE_TYPE} # Uncomment for prod deployments
+      - SERVER_SSL_ENABLED=${SERVER_SSL_ENABLED}
+      - SERVER_SSL_BUNDLE=${SERVER_SSL_BUNDLE}
+      - SPRING_SSL_BUNDLE_PEM_GATEWAY_KEYSTORE_CERTIFICATE=${SPRING_SSL_BUNDLE_PEM_GATEWAY_KEYSTORE_CERTIFICATE}
+      - SPRING_SSL_BUNDLE_PEM_GATEWAY_KEYSTORE_PRIVATEKEY=${SPRING_SSL_BUNDLE_PEM_GATEWAY_KEYSTORE_PRIVATEKEY}
+      - SPRING_SSL_BUNDLE_PEM_GATEWAY_RELOADONUPDATE=${SPRING_SSL_BUNDLE_PEM_GATEWAY_RELOADONUPDATE}
     restart: unless-stopped
     deploy:
       resources:
         limits:
           memory: 512M
     healthcheck:
-      test: [ "CMD", "curl", "-f", "http://localhost:8080/api/gateway/health" ]
+      test:
+        - CMD-SHELL
+        - >-
+          if [ "${SERVER_SSL_ENABLED}" = "true" ]; then
+            curl -fk "https://localhost:${SERVER_PORT}/api/gateway/health";
+          else
+            curl -f "http://localhost:${SERVER_PORT}/api/gateway/health";
+          fi
       interval: 10s
       timeout: 5s
       retries: 20
@@ -85,4 +97,5 @@ networks:
   gateway-redis-network:
     internal: true
 volumes:
+  gateway-certs:
   gateway-redis-data:
