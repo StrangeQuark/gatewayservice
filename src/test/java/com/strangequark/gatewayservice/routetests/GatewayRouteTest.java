@@ -16,7 +16,9 @@ import reactor.core.publisher.Mono;
 import reactor.netty.DisposableServer;
 import reactor.netty.http.server.HttpServer;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = """
+        SPRING_APPLICATION_JSON={"spring.cloud.gateway.server.webflux.routes":[{"id":"configured_host","order":-1,"uri":"${test.configured-upstream-url}","predicates":["Host=configured.test"]}]}
+        """)
 @AutoConfigureWebTestClient
 @AutoConfigureObservability
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -43,6 +45,7 @@ public class GatewayRouteTest {
         registry.add("service.telemetry.url", GatewayRouteTest::getMockServerUrl);
         registry.add("service.vpn.url", GatewayRouteTest::getMockServerUrl);
         registry.add("service.react.url", GatewayRouteTest::getMockServerUrl);
+        registry.add("test.configured-upstream-url", GatewayRouteTest::getMockServerUrl);
     }
 
     @AfterAll
@@ -53,6 +56,17 @@ public class GatewayRouteTest {
     @Test
     void testJenkinsRouteForwarding() {
         testRoute("/", "jenkins.test");
+    }
+
+    @Test
+    void testEnvironmentConfiguredHostRoute() {
+        String path = "/api/configured-host";
+        testRoute(path, "configured.test");
+
+        webTestClient.get().uri(path)
+                .header(HttpHeaders.HOST, "other.test")
+                .exchange()
+                .expectStatus().isNotFound();
     }
 
     @Test

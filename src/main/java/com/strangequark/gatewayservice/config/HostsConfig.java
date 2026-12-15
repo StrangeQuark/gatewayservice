@@ -2,31 +2,47 @@ package com.strangequark.gatewayservice.config;
 
 import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cloud.gateway.config.GatewayProperties;
 import org.springframework.context.annotation.Configuration;
 
-import java.util.Arrays;
-import java.util.Map;
-import java.util.stream.Collectors;
+import java.util.Set;
+import java.util.TreeSet;
 
 @Configuration
 public class HostsConfig {
-    @Value("${hosts}")
-    private String hostsEnv;
+    @Value("${main.host}")
+    private String mainHost;
 
-    private Map<String, String> hosts;
+    @Value("${jenkins.host}")
+    private String jenkinsHost;
 
-    @PostConstruct
-    public void parseHosts() {
-        hosts = Arrays.stream(hostsEnv.split(","))
-                .map(entry -> entry.split("=", 2))
-                .filter(parts -> parts.length == 2)
-                .collect(Collectors.toMap(
-                        e -> e[0].trim(),
-                        e -> e[1].trim()
-                ));
+    private final GatewayProperties gatewayProperties;
+    private final Set<String> redirectHosts = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+
+    public HostsConfig(GatewayProperties gatewayProperties) {
+        this.gatewayProperties = gatewayProperties;
     }
 
-    public Map<String, String> getHosts() {
-        return hosts;
+    @PostConstruct
+    public void configureRedirectHosts() {
+        redirectHosts.add(mainHost);
+        redirectHosts.add(jenkinsHost);
+        gatewayProperties.getRoutes().stream()
+                .flatMap(route -> route.getPredicates().stream())
+                .filter(predicate -> "Host".equals(predicate.getName()))
+                .flatMap(predicate -> predicate.getArgs().values().stream())
+                .forEach(redirectHosts::add);
+    }
+
+    public String getMainHost() {
+        return mainHost;
+    }
+
+    public String getJenkinsHost() {
+        return jenkinsHost;
+    }
+
+    public boolean isRedirectHost(String hostname) {
+        return redirectHosts.contains(hostname);
     }
 }

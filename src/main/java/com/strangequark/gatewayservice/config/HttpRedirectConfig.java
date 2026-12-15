@@ -28,8 +28,7 @@ public class HttpRedirectConfig {
 
                     String host = request.requestHeaders().get(HttpHeaderNames.HOST);
                     String hostname = host == null ? "" : host.split(":", 2)[0].toLowerCase(Locale.ROOT);
-                    String target = hostsConfig.getHosts().values().contains(hostname)
-                            ? hostname : hostsConfig.getHosts().get("main");
+                    String target = hostsConfig.isRedirectHost(hostname) ? hostname : hostsConfig.getMainHost();
 
                     return response.status(HttpResponseStatus.PERMANENT_REDIRECT)
                             .header(HttpHeaderNames.LOCATION, "https://" + target + uri)
