@@ -71,7 +71,7 @@ public class GatewayserviceApplication {
 		RouteLocatorBuilder.Builder routes = builder.routes();
 
 		if(jenkinsserviceIntegration)
-			routes.route("jenkins_route", r -> r.host(hostsConfig.getHosts().get("jenkins"))
+			routes.route("jenkins_route", r -> r.host(hostsConfig.getJenkinsHost())
 						.and()
 						.path("/**")
 						.filters(f -> f
